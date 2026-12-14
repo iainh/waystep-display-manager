@@ -1,12 +1,18 @@
 [Unit]
 Description=WayStep display manager
-After=systemd-user-sessions.service systemd-logind.service getty@tty1.service plymouth-quit.service
-Conflicts=getty@tty1.service
+After=systemd-user-sessions.service systemd-logind.service getty@tty1.service plymouth-start.service
+# The daemon quits Plymouth itself once the login screen or the session
+# draws, so the boot splash stays on screen until then.
+Conflicts=getty@tty1.service plymouth-quit.service
+OnFailure=plymouth-quit.service
 
 [Service]
 ExecStart=@bindir@/waystep-dm
 Restart=always
 RestartSec=2
+# The automatic login reads the disk's passphrase from root's keyring
+# (pam_systemd_loadkey).
+KeyringMode=inherit
 
 [Install]
 Alias=display-manager.service

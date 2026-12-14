@@ -111,7 +111,7 @@ pub fn build(b: *std.Build) void {
     }
 
     const etc: std.Build.InstallDir = .{ .custom = sysconfdir };
-    inline for (.{ "waystep-dm", "waystep-greeter" }) |svc|
+    inline for (.{ "waystep-dm", "waystep-dm-autologin", "waystep-greeter" }) |svc|
         b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path("data/pam/" ++ svc), etc, "pam.d/" ++ svc).step);
     b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path("data/waystep-dm.conf"), etc, "waystep-dm.conf").step);
     const unit = subst(b, b.path("data/systemd/waystep-dm.service.in"), "waystep-dm.service", &.{.{ "@bindir@", deployed(b, "bin") }});

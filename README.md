@@ -25,6 +25,34 @@ windows in, so the login screen turns into your desktop.
 A wrong password shakes the panel. When a session ends the login screen
 comes back; when one fails to start, it comes back and says so.
 
+At boot the boot splash stays on screen until the login screen or your
+desktop draws over it: waystep-dm tells Plymouth to let go of the
+display and keep its last frame, and to quit once something else is on
+screen, so the console never shows between them.
+
+### One password at boot
+
+On a computer with an encrypted disk, set `autologin_user` to log that
+user in on the first start after boot without the login screen. The
+passphrase that unlocked the disk is then the only password you type:
+the splash goes straight to your desktop. Logging out shows the login
+screen, and a daemon that restarts does not log anyone in again.
+
+The `waystep-dm-autologin` PAM service checks no password. Its
+`pam_systemd_loadkey` takes the disk's passphrase, which
+systemd-cryptsetup leaves in root's kernel keyring for 2.5 minutes after
+you type it, and hands it to `pam_gnome_keyring` and `pam_kwallet5`, so
+they unlock your keyring with it when its password is the same as the
+disk's. With a different keyring password, or after the 2.5 minutes,
+you are still logged in and the keyring asks for its own password when
+a program first uses it. The disk must be unlocked by systemd-cryptsetup
+(`rd.luks.*` or `/etc/crypttab`, also in the initramfs) with a
+passphrase, not a TPM or key file.
+
+If the automatic login cannot happen, for example because the user does
+not exist or logins are disabled, the login screen comes up instead,
+and `journalctl -u waystep-dm` says why.
+
 ## How it is built
 
 | Program | Runs as | What it does |
@@ -59,6 +87,9 @@ fading.
   in place and wiped after each try, after 30 seconds without typing,
   and on exit, as in waystep-lock. The daemon and the worker wipe their
   copies too.
+- The automatic login never logs root in, needs `autologin_user` set by
+  root in `waystep-dm.conf`, and happens once a boot: it leaves
+  `/run/waystep-dm/autologin` behind, which only a reboot clears.
 
 ## Building
 
@@ -77,7 +108,7 @@ zig build -Doptimize=ReleaseSafe --prefix /usr/local install
 | --- | --- |
 | `bin/waystep-dm`, `bin/waystep-greeter` | The daemon and the login screen |
 | `etc/waystep-dm.conf` | The settings, all commented out at their defaults |
-| `etc/pam.d/waystep-dm`, `etc/pam.d/waystep-greeter` | The PAM services for logins and for the login screen |
+| `etc/pam.d/waystep-dm`, `etc/pam.d/waystep-dm-autologin`, `etc/pam.d/waystep-greeter` | The PAM services for logins, the automatic login and the login screen |
 | `lib/systemd/system/waystep-dm.service` | The service, an alias of `display-manager.service` |
 | `lib/sysusers.d/waystep-dm.conf`, `lib/tmpfiles.d/waystep-dm.conf` | The `waystep-greeter` user and its home, `/var/lib/waystep-dm` |
 
@@ -87,7 +118,7 @@ PAM, systemd and `sysusers` read only their own directories, so with a
 prefix other than `/usr`, copy the files there:
 
 ```sh
-install -m 644 data/pam/waystep-dm data/pam/waystep-greeter /etc/pam.d/
+install -m 644 data/pam/waystep-dm data/pam/waystep-dm-autologin data/pam/waystep-greeter /etc/pam.d/
 install -m 644 zig-out/lib/systemd/system/waystep-dm.service /etc/systemd/system/
 install -m 644 data/systemd/waystep-dm.sysusers /etc/sysusers.d/waystep-dm.conf
 install -m 644 data/systemd/waystep-dm.tmpfiles /etc/tmpfiles.d/waystep-dm.conf
@@ -115,6 +146,7 @@ switch to another console with Ctrl+Alt+F2 to log in there.
 | `greeter_user` | `waystep-greeter` | Who the login screen runs as |
 | `compositor` | `waystep --locked --no-xwayland` | The login screen's compositor; it must start locked |
 | `default_session` | `waystep` | The session chosen until you pick another (a `wayland-sessions` file's name) |
+| `autologin_user` | none | Who is logged in to `default_session` without a password on the first start after boot (see [One password at boot](#one-password-at-boot)) |
 | `show_users` | `yes` | List users with pictures; with `no`, only ask for a name |
 | `min_uid`, `max_uid` | `1000`, `59999` | Which accounts with a login shell are listed |
 | `path` | `/usr/local/sbin:…:/sbin` | PATH for sessions before your login shell sets its own |

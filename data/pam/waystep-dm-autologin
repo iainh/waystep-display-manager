@@ -1,0 +1,24 @@
+#%PAM-1.0
+#
+# PAM configuration for waystep-dm's automatic login (autologin_user in
+# waystep-dm.conf), which asks for no password. The account checks and
+# the session are a console login's (see /etc/pam.d/login).
+#
+# pam_systemd_loadkey reads the passphrase that unlocked the disk at boot
+# from root's kernel keyring, where systemd-cryptsetup leaves it for 2.5
+# minutes, and hands it on as the password, so the keyring modules unlock
+# the user's keyring with it. That keyring's password must be the same
+# as the disk's.
+#
+
+auth		requisite	pam_nologin.so
+auth		required	pam_succeed_if.so user != root quiet_success
+-auth		optional	pam_systemd_loadkey.so
+auth		required	pam_permit.so
+-auth		optional	pam_gnome_keyring.so
+-auth		optional	pam_kwallet5.so
+account		include		login
+password	required	pam_deny.so
+session		include		login
+-session	optional	pam_gnome_keyring.so	auto_start
+-session	optional	pam_kwallet5.so		auto_start

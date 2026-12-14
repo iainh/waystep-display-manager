@@ -18,6 +18,16 @@
 //!   4. The worker opens the user's session and starts the desktop, which
 //!      draws the same background and fades its windows in.
 //!
+//! An automatic login (`autologin_user`) skips the greeter: once the
+//! worker has authenticated the user, without asking anything, the daemon
+//! goes straight to step 4. It happens on the first start after boot
+//! only, so logging out shows the login screen.
+//!
+//! At boot the daemon takes the screen over from Plymouth: Plymouth stops
+//! drawing and lets go of the display, keeping its last frame, until the
+//! login screen connects or the session starts; then it quits without
+//! clearing the screen.
+//!
 //! When a session ends, or the greeter or its compositor fails, the login
 //! screen starts again, more slowly each time it fails quickly.
 
@@ -35,6 +45,9 @@ const gpa = std.heap.c_allocator;
 /// Where the greeter connects. Only the greeter's user may connect.
 const run_dir = "/run/waystep-dm";
 const socket_path = run_dir ++ "/greeter.sock";
+/// Made by the first automatic login. /run is empty at boot, so a daemon
+/// that restarts does not log anyone in again.
+const autologin_marker = run_dir ++ "/autologin";
 
 const Phase = enum {
     /// Nobody is logging in.
@@ -73,6 +86,10 @@ const Daemon = struct {
     login_pid: c.pid_t = -1,
     login_sock: c_int = -1,
     phase: Phase = .idle,
+    /// The login is the automatic one, which no greeter shows.
+    automatic: bool = false,
+    /// Plymouth's splash is on screen, waiting to quit.
+    splash: bool = false,
     /// The session chosen, looked up again here.
     chosen: ?sessions.Session = null,
     chosen_arena: std.heap.ArenaAllocator,
@@ -82,7 +99,8 @@ const Daemon = struct {
     stopping: bool = false,
 
     fn run(d: *Daemon) void {
-        d.startGreeter();
+        d.takeSplash();
+        if (!d.startAutologin()) d.startGreeter();
         while (!d.stopping or d.greeter_pid > 0 or d.login_pid > 0) {
             var fds = [_]c.struct_pollfd{
                 .{ .fd = d.signal_fd, .events = c.POLLIN, .revents = 0 },
@@ -107,6 +125,58 @@ const Daemon = struct {
                 d.startGreeter();
             }
         }
+    }
+
+    // ---- Plymouth and the automatic login ----
+
+    /// Takes the display from a running Plymouth, which keeps its last
+    /// frame on screen until `releaseSplash`.
+    fn takeSplash(d: *Daemon) void {
+        if (!plymouth("--ping", null)) return;
+        if (plymouth("deactivate", null)) {
+            d.splash = true;
+        } else {
+            log.warn("Plymouth did not let go of the display; stopping it", .{});
+            _ = plymouth("quit", null);
+        }
+    }
+
+    /// Quits Plymouth, leaving its frame until the compositor draws.
+    fn releaseSplash(d: *Daemon) void {
+        if (!d.splash) return;
+        d.splash = false;
+        _ = plymouth("quit", "--retain-splash");
+    }
+
+    /// Logs `autologin_user` in without asking for a password, on the
+    /// first start after boot only; false when it does not.
+    fn startAutologin(d: *Daemon) bool {
+        const name = d.cfg.autologin_user;
+        if (name.len == 0) return false;
+        const fd = c.open(autologin_marker, c.O_WRONLY | c.O_CREAT | c.O_EXCL | c.O_CLOEXEC, @as(c_uint, 0o600));
+        if (fd < 0) return false;
+        _ = c.close(fd);
+        const user = gpa.dupeSentinel(u8, name, 0) catch return false;
+        defer gpa.free(user);
+        const pw = if (validUser(name)) c.getpwnam(user.ptr) else null;
+        if (pw == null) {
+            log.err("cannot log {s} in automatically: there is no such user", .{name});
+            return false;
+        }
+        if (pw.?.*.pw_uid == 0) {
+            log.err("root is never logged in automatically", .{});
+            return false;
+        }
+        _ = d.chosen_arena.reset(.free_all);
+        d.chosen = sessions.find(d.chosen_arena.allocator(), d.io, d.cfg.default_session, d.cfg.path) orelse {
+            log.err("cannot log {s} in automatically: the session {s} is not installed", .{ name, d.cfg.default_session });
+            return false;
+        };
+        activateVt(d.cfg.vt);
+        d.startLogin(name, true);
+        if (d.login_pid < 0) return false;
+        log.info("logging {s} in automatically", .{name});
+        return true;
     }
 
     // ---- the greeter ----
@@ -148,6 +218,7 @@ const Daemon = struct {
     /// The greeter's session ended without a switch: start it again, after
     /// a delay that doubles each time it lasted under ten seconds.
     fn greeterFailed(d: *Daemon) void {
+        d.releaseSplash();
         if (now() - d.greeter_since < 10) d.quick_failures += 1 else d.quick_failures = 0;
         if (d.quick_failures == 0) return d.startGreeter();
         const delay: i64 = @min(@as(i64, 1) << @intCast(@min(d.quick_failures, 6)), 60);
@@ -171,6 +242,7 @@ const Daemon = struct {
             return;
         }
         d.conn = fd;
+        d.releaseSplash();
         if (d.notice) |n| _ = proto.send(fd, .notice, n);
         d.notice = null;
     }
@@ -191,7 +263,7 @@ const Daemon = struct {
                     _ = proto.send(d.conn, .failure, "Wrong password.");
                     return;
                 }
-                d.startLogin(m.payload);
+                d.startLogin(m.payload, false);
             },
             .answer => if (d.phase == .authenticating) {
                 _ = proto.send(d.login_sock, .answer, m.payload);
@@ -241,7 +313,7 @@ const Daemon = struct {
 
     // ---- the login worker ----
 
-    fn startLogin(d: *Daemon, name: []const u8) void {
+    fn startLogin(d: *Daemon, name: []const u8, automatic: bool) void {
         var sv: [2]c_int = undefined;
         if (c.socketpair(c.AF_UNIX, c.SOCK_SEQPACKET | c.SOCK_CLOEXEC, 0, &sv) != 0) return;
         const user = gpa.dupeSentinel(u8, name, 0) catch return;
@@ -251,8 +323,9 @@ const Daemon = struct {
             _ = c.close(sv[1]);
             return;
         };
-        if (pid == 0) std.process.exit(session.login(d.io, 3, user, d.cfg.vt, d.cfg.path));
+        if (pid == 0) std.process.exit(session.login(d.io, 3, user, d.cfg.vt, d.cfg.path, automatic));
         _ = c.close(sv[1]);
+        d.automatic = automatic;
         d.login_pid = pid;
         d.login_sock = sv[0];
         d.phase = .authenticating;
@@ -290,10 +363,14 @@ const Daemon = struct {
             },
             .success => if (d.phase == .authenticating) {
                 d.phase = .authenticated;
-                _ = proto.send(d.conn, .success, "");
+                if (d.automatic) d.go() else _ = proto.send(d.conn, .success, "");
             },
             .failure => if (d.phase == .authenticating) {
                 d.phase = .idle;
+                if (d.automatic) {
+                    log.err("the automatic login failed: {s}", .{m.payload});
+                    d.notice = "Automatic login failed.";
+                }
                 _ = proto.send(d.conn, .failure, m.payload);
             },
             .preview => if (d.phase == .previewing) {
@@ -302,6 +379,7 @@ const Daemon = struct {
             .started => if (d.phase == .starting) {
                 d.phase = .running;
                 d.quick_failures = 0;
+                d.releaseSplash();
             },
             else => {},
         }
@@ -317,6 +395,7 @@ const Daemon = struct {
             } else if (!d.stopping) {
                 log.info("stopping", .{});
                 d.stopping = true;
+                d.releaseSplash();
                 if (d.greeter_pid > 0) _ = c.kill(d.greeter_pid, c.SIGTERM);
                 if (d.login_pid > 0) _ = c.kill(d.login_pid, c.SIGTERM);
             }
@@ -362,7 +441,8 @@ const Daemon = struct {
         }
     }
 
-    /// The greeter's session has closed: the worker opens the user's.
+    /// The greeter's session has closed, or an automatic login is
+    /// authenticated: the worker opens the user's session.
     fn go(d: *Daemon) void {
         const s = d.chosen.?;
         var buf: [proto.max_len]u8 = undefined;
@@ -414,6 +494,20 @@ fn power(p: proto.Power) void {
         _ = c.execvp("systemctl", @ptrCast(&argv));
         c._exit(127);
     }
+}
+
+/// Runs `plymouth VERB [FLAG]` and waits for it; whether it succeeded.
+/// False when Plymouth is not installed.
+fn plymouth(verb: [*:0]const u8, flag: ?[*:0]const u8) bool {
+    const pid = spawn(-1) orelse return false;
+    if (pid == 0) {
+        const argv = [_:null]?[*:0]const u8{ "plymouth", verb, flag };
+        _ = c.execvp("plymouth", @ptrCast(&argv));
+        c._exit(127);
+    }
+    var st: c_int = 0;
+    while (c.waitpid(pid, &st, 0) < 0) if (errno() != c.EINTR) return false;
+    return c.WIFEXITED(st) and c.WEXITSTATUS(st) == 0;
 }
 
 /// Shows virtual terminal `vt`.

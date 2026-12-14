@@ -7,6 +7,7 @@
 //!     compositor = waystep --locked --no-xwayland
 //!     default_session = waystep
 //!     show_users = yes
+//!     autologin_user =
 
 const std = @import("std");
 const build_options = @import("build_options");
@@ -26,6 +27,9 @@ pub const Config = struct {
     greeter: []const u8 = build_options.bindir ++ "/waystep-greeter",
     /// The session chosen until a user picks another.
     default_session: []const u8 = "waystep",
+    /// Who is logged in to `default_session` without a password on the
+    /// first start after boot; empty for nobody.
+    autologin_user: []const u8 = "",
     /// Show a list of users to pick from; else only a name field.
     show_users: bool = true,
     /// Users listed: UIDs in this range with a login shell.
@@ -89,7 +93,7 @@ fn set(cfg: *Config, key: []const u8, value: []const u8) !void {
         cfg.show_users = try boolean(value);
     } else {
         if (value.len == 0) return error.Empty;
-        inline for (.{ "greeter_user", "compositor", "greeter", "default_session", "path" }) |f| {
+        inline for (.{ "greeter_user", "compositor", "greeter", "default_session", "autologin_user", "path" }) |f| {
             if (eql(u8, key, f)) {
                 @field(cfg, f) = value;
                 return;
@@ -118,7 +122,9 @@ test "settings are read, and bad or unknown lines leave the defaults" {
         \\vt = 99
         \\nonsense
         \\colour = blue
+        \\autologin_user = iain
     );
+    try std.testing.expectEqualStrings("iain", cfg.autologin_user);
     try std.testing.expectEqual(@as(u8, 7), cfg.vt);
     try std.testing.expectEqualStrings("waystep --locked -d", cfg.compositor);
     try std.testing.expect(!cfg.show_users);
