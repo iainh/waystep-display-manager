@@ -67,7 +67,9 @@ fn send(sock: c_int, img: *raster.Image) bool {
     const out: [*]u8 = @ptrCast(p);
     toXrgb(out[0..size], img);
     _ = c.munmap(p, size);
-    _ = c.fcntl(fd, c.F_ADD_SEALS, c.F_SEAL_SHRINK | c.F_SEAL_GROW | c.F_SEAL_WRITE | c.F_SEAL_SEAL);
+    // Not F_SEAL_WRITE: the compositor maps wl_shm pools read-write, and
+    // cannot map a write-sealed file.
+    _ = c.fcntl(fd, c.F_ADD_SEALS, c.F_SEAL_SHRINK | c.F_SEAL_GROW | c.F_SEAL_SEAL);
     var payload: [8]u8 = undefined;
     std.mem.writeInt(u32, payload[0..4], img.width, .little);
     std.mem.writeInt(u32, payload[4..8], img.height, .little);
