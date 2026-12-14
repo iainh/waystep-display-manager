@@ -1,0 +1,20 @@
+.{
+    .name = .waystep_display_manager,
+    .version = "0.1.0",
+    .fingerprint = 0xfbbbc9e1fb9b27a,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        // WayStep's WINGs widgets, text, raster images, defaults domains
+        // and workspace backgrounds, built from its source tree
+        // (src/toolkit.zig).
+        .waystep = .{ .path = "../waystep" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "data",
+        "COPYING",
+        "README.md",
+    },
+}

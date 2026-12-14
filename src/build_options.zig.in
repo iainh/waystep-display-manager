@@ -1,0 +1,16 @@
+//! Build settings. build.zig fills this in with the install locations
+//! once it knows the prefix.
+
+/// The version in build.zig.zon.
+pub const version = "@version@";
+/// WayStep's toolkit reads this; waystep-dm never checks for leaks.
+pub const leak_check = false;
+/// WayStep's data directory: Backgrounds and Pixmaps.
+/// $WAYSTEP_PKGDATADIR overrides it.
+pub const pkgdatadir = "@pkgdatadir@";
+/// WayStep's global defaults. $WAYSTEP_PKGCONFDIR overrides it.
+pub const pkgconfdir = "@pkgconfdir@";
+/// Where waystep-dm.conf and pam.d are installed.
+pub const sysconfdir = "@sysconfdir@";
+/// Where waystep-greeter is installed.
+pub const bindir = "@bindir@";
