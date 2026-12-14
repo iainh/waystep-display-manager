@@ -60,6 +60,7 @@ pub fn build(b: *std.Build) void {
     });
     tc.addIncludePath(proto_dir.getDirectory());
     tc.addIncludePath(waystep.path("src"));
+    tc.addIncludePath(b.path("src"));
     for (system_libs) |lib| tc.linkSystemLibrary(lib, .{});
     const c_mod = tc.createModule();
 
@@ -103,6 +104,7 @@ pub fn build(b: *std.Build) void {
         });
         for (system_libs) |lib| mod.linkSystemLibrary(lib, .{});
         for (glue) |g| mod.addCSourceFile(.{ .file = g });
+        mod.addCSourceFile(.{ .file = b.path("src/shim.c") });
         const exe = b.addExecutable(.{ .name = p[0], .root_module = mod });
         b.installArtifact(exe);
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mod })).step);
@@ -112,7 +114,10 @@ pub fn build(b: *std.Build) void {
     inline for (.{ "waystep-dm", "waystep-greeter" }) |svc|
         b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path("data/pam/" ++ svc), etc, "pam.d/" ++ svc).step);
     b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path("data/waystep-dm.conf"), etc, "waystep-dm.conf").step);
-    b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path("data/systemd/waystep-dm.service"), .lib, "systemd/system/waystep-dm.service").step);
+    const unit = subst(b, b.path("data/systemd/waystep-dm.service.in"), "waystep-dm.service", &.{.{ "@bindir@", deployed(b, "bin") }});
+    b.getInstallStep().dependOn(&b.addInstallFileWithDir(unit, .lib, "systemd/system/waystep-dm.service").step);
+    b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path("data/systemd/waystep-dm.sysusers"), .lib, "sysusers.d/waystep-dm.conf").step);
+    b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.path("data/systemd/waystep-dm.tmpfiles"), .lib, "tmpfiles.d/waystep-dm.conf").step);
 }
 
 const zon = @import("build.zig.zon");

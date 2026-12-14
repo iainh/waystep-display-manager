@@ -42,6 +42,7 @@
 #include <png.h>
 #include <jpeglib.h>
 #include "render/raster/codec.h"
+#include "shim.h"
 #include "ext-session-lock-v1-client-protocol.h"
 #include "xdg-output-unstable-v1-client-protocol.h"
 #include "viewporter-client-protocol.h"

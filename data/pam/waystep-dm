@@ -1,0 +1,16 @@
+#%PAM-1.0
+#
+# PAM configuration for logging in with waystep-dm: the password is
+# checked and the session opened as a console login does (see
+# /etc/pam.d/login), which registers it with systemd-logind.
+#
+
+auth		include		login
+-auth		optional	pam_gnome_keyring.so
+-auth		optional	pam_kwallet5.so
+account		include		login
+password	include		login
+-password	optional	pam_gnome_keyring.so	use_authtok
+session		include		login
+-session	optional	pam_gnome_keyring.so	auto_start
+-session	optional	pam_kwallet5.so		auto_start

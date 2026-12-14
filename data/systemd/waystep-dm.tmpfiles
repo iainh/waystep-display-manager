@@ -1,0 +1,2 @@
+# The login screen's home: its WayStep settings and the last user chosen.
+d /var/lib/waystep-dm 0750 waystep-greeter waystep-greeter -

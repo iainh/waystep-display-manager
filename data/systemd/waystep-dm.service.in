@@ -1,0 +1,12 @@
+[Unit]
+Description=WayStep display manager
+After=systemd-user-sessions.service systemd-logind.service getty@tty1.service plymouth-quit.service
+Conflicts=getty@tty1.service
+
+[Service]
+ExecStart=@bindir@/waystep-dm
+Restart=always
+RestartSec=2
+
+[Install]
+Alias=display-manager.service

@@ -1,0 +1,12 @@
+#%PAM-1.0
+#
+# PAM configuration for waystep-dm's login screen, which runs as its own
+# user without a password. pam_systemd gives it a greeter session on the
+# seat and a runtime directory.
+#
+
+auth		required	pam_permit.so
+account		required	pam_permit.so
+password	required	pam_deny.so
+session		required	pam_unix.so
+session		required	pam_systemd.so
