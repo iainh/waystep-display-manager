@@ -10,9 +10,6 @@ OnFailure=plymouth-quit.service
 ExecStart=@bindir@/waystep-dm
 Restart=always
 RestartSec=2
-# The automatic login reads the disk's passphrase from root's keyring
-# (pam_systemd_loadkey).
-KeyringMode=inherit
 
 [Install]
 Alias=display-manager.service

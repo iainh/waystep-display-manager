@@ -61,12 +61,11 @@ pub fn greeter(user: [:0]const u8, run: Run) u8 {
 // ---- a user's login ----
 
 /// The login worker for `user`: talks to the greeter through `sock` until
-/// the user is authenticated and asks for a session, then runs it. An
-/// automatic login uses the waystep-dm-autologin PAM service and answers
-/// no prompts. Returns the exit status.
-pub fn login(io: std.Io, sock: c_int, user: [:0]const u8, vt: u8, path: []const u8, automatic: bool) u8 {
-    var conv: Conversation = .{ .sock = if (automatic) -1 else sock };
-    const h = start(if (automatic) "waystep-dm-autologin" else "waystep-dm", user, &conv, vt) orelse {
+/// the user is authenticated and asks for a session, then runs it.
+/// Returns the exit status.
+pub fn login(io: std.Io, sock: c_int, user: [:0]const u8, vt: u8, path: []const u8) u8 {
+    var conv: Conversation = .{ .sock = sock };
+    const h = start("waystep-dm", user, &conv, vt) orelse {
         _ = proto.send(sock, .failure, "Cannot check passwords.");
         return 1;
     };
