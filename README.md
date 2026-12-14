@@ -149,9 +149,11 @@ be tried on a machine where it is installed.
 
 - The handover keeps the last frame on screen with the kernel's
   `DRM_IOCTL_MODE_CLOSEFB` (Linux 6.8 and later), which wlroots uses when
-  the compositor exits. On older kernels, or when the session sets a
-  different mode, the screen goes black for a moment before the desktop
-  appears.
+  the compositor exits. The daemon holds the display devices open from
+  then until the session ends, so the kernel does not put its console
+  back on screen in between. On older kernels, or when the session sets
+  a different mode, the screen goes black for a moment before the
+  desktop appears.
 - Only Wayland sessions are offered.
 - If the daemon itself crashes during a session, systemd starts it
   again and the login screen takes the virtual terminal from the session.

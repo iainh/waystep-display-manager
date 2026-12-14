@@ -80,6 +80,9 @@ const Daemon = struct {
     phase: Phase = .idle,
     /// Plymouth's splash is on screen, waiting to quit.
     splash: bool = false,
+    /// The display devices, held open from the switch to a session until
+    /// it ends (`holdDisplays`).
+    displays: [8]c_int = @splat(-1),
     /// The session chosen, looked up again here.
     chosen: ?sessions.Session = null,
     chosen_arena: std.heap.ArenaAllocator,
@@ -136,6 +139,33 @@ const Daemon = struct {
         if (!d.splash) return;
         d.splash = false;
         _ = plymouth("quit", "--retain-splash");
+    }
+
+    // ---- the display devices ----
+
+    /// Opens each display device for the switch to a session. When the
+    /// login screen's compositor closes the last open file of a device,
+    /// the kernel puts its console's frame buffer back on screen, black
+    /// when nothing drew on the console, until the session's compositor
+    /// draws. Held open here, the device keeps the login screen's last
+    /// frame instead. These descriptors are never the DRM master.
+    fn holdDisplays(d: *Daemon) void {
+        for (&d.displays, 0..) |*fd, i| {
+            if (fd.* >= 0) continue;
+            var buf: [32]u8 = undefined;
+            const path = std.fmt.bufPrintSentinel(&buf, "/dev/dri/card{d}", .{i}, 0) catch unreachable;
+            fd.* = c.open(path.ptr, c.O_RDWR | c.O_NOCTTY | c.O_CLOEXEC);
+            // The first file opened with no master becomes it, which would
+            // keep the session's compositor from the display.
+            if (fd.* >= 0) _ = c.ioctl(fd.*, c.DRM_IOCTL_DROP_MASTER);
+        }
+    }
+
+    fn releaseDisplays(d: *Daemon) void {
+        for (&d.displays) |*fd| if (fd.* >= 0) {
+            _ = c.close(fd.*);
+            fd.* = -1;
+        };
     }
 
     // ---- the greeter ----
@@ -242,6 +272,7 @@ const Daemon = struct {
             .ready => if (d.phase == .previewing) {
                 d.phase = .switching;
                 log.info("switching to {s}'s session", .{d.chosen.?.id});
+                d.holdDisplays();
                 d.stopGreeter();
             },
             .power => if (m.payload.len == 1 and d.greeterShowing()) {
@@ -376,6 +407,7 @@ const Daemon = struct {
             } else if (pid == d.login_pid) {
                 d.login_pid = -1;
                 d.closeWorker();
+                d.releaseDisplays();
                 const was = d.phase;
                 d.phase = .idle;
                 switch (was) {

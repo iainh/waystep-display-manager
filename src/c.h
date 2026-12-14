@@ -27,6 +27,7 @@
 #include <sys/wait.h>
 #include <linux/vt.h>
 #include <linux/kd.h>
+#include <drm/drm.h>
 #include <pthread.h>
 #include <linux/input-event-codes.h>
 #include <security/pam_appl.h>
