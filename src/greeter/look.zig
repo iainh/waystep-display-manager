@@ -1,6 +1,7 @@
-//! What the login screen takes from WayStep's look: the system font, and
-//! the icon tile (IconBack) that the users' pictures sit in, as
-//! application icons sit in the Dock. Both come from the login screen's
+//! What the login screen takes from WayStep's look: the system font, the
+//! title bar its panel wears, as WayStep's own panels do, and the icon
+//! tile (IconBack) that the users' pictures sit in, as application icons
+//! sit in the Dock. Both come from the login screen's
 //! own WayStep settings, which are the installed defaults unless an
 //! administrator changes them.
 
@@ -36,9 +37,22 @@ pub fn fontConfig(store: *Store) ui.FontConfig {
 
 fn ignoreWarning(_: []const u8) void {}
 
-/// The icon tile at `size` pixels, as WayStep draws the Dock's; null
-/// when the theme cannot be read.
-pub fn iconTile(store: *Store, size: u32) ?*raster.Image {
+/// The login screen's WayStep theme: its title bar for the panel, and
+/// its icon tile at `tile_size` pixels for the users' pictures.
+pub const Look = struct {
+    theme: toolkit.theme.Theme,
+    tile: ?*raster.Image,
+};
+
+/// The theme from the login screen's WindowMaker domain, else WayStep's
+/// stock one.
+pub fn load(store: *Store, tile_size: u32) !Look {
+    var theme = readTheme(store) orelse try toolkit.theme.Theme.initDefaults(gpa);
+    theme.icon_size = tile_size;
+    return .{ .theme = theme, .tile = theme.renderIconTile() catch null };
+}
+
+fn readTheme(store: *Store) ?toolkit.theme.Theme {
     const env = store.env;
     const user = toolkit.xdg_paths.userDefaultsPath(gpa, env, store.home(), "WindowMaker") catch return null;
     const global = toolkit.xdg_paths.globalDefaultsPath(gpa, env, store.pkgconfdir, "WindowMaker") catch return null;
@@ -49,11 +63,9 @@ pub fn iconTile(store: *Store, size: u32) ?*raster.Image {
         .warn = ignoreWarning,
     }, global, user) catch return null;
     defer d.deinit();
+    // The loader lives only while the textures load: they keep the images.
     var loader: Loader = .{ .store = store, .paths = store.pixmapPath() catch "" };
-    var theme = toolkit.theme.Theme.fromDefaults(gpa, &d, .{ .ctx = &loader, .load = Loader.load }) catch return null;
-    defer theme.deinit();
-    theme.icon_size = size;
-    return theme.renderIconTile() catch null;
+    return toolkit.theme.Theme.fromDefaults(gpa, &d, .{ .ctx = &loader, .load = Loader.load }) catch null;
 }
 
 const Loader = struct {

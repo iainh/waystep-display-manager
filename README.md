@@ -7,7 +7,10 @@ and a small root daemon that starts the session you log in to.
 The login screen lists the users with their pictures in WayStep's icon
 tiles, asks for whatever PAM asks for (a password, a new password, a
 second factor), and offers the installed Wayland sessions and Sleep,
-Restart and Shut Down. Choose "Other…" to type a name instead.
+Restart and Shut Down. Choose "Other…" to type a name instead. The
+panel wears a title bar naming the computer, in the window theme of the
+login screen's WayStep, and stays centred on each screen: it cannot be
+moved.
 
 ## From login to desktop
 

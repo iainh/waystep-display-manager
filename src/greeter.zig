@@ -480,7 +480,7 @@ fn run(init: std.process.Init) !u8 {
     const app = try gpa.create(App);
     app.* = .{
         .display = undefined,
-        .panel = try Panel.init(lib, look.fontConfig(&store), hostName(), user_list, cfg.show_users, session_list, look.iconTile(&store, 64)),
+        .panel = try Panel.init(lib, look.fontConfig(&store), hostName(), user_list, cfg.show_users, session_list, try look.load(&store, 64)),
         .pw = try Password.init(),
         .back = undefined,
         .daemon_fd = daemon_fd,

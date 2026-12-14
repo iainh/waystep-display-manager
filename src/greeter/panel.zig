@@ -1,5 +1,7 @@
 //! The login panel every output shows, drawn with WayStep's toolkit in
-//! its Haiku-style look: the computer's name, the users as pictures in
+//! its Haiku-style look under a title bar in WayStep's window theme, which
+//! names the computer. The panel cannot be moved: the title bar takes no
+//! drags. Inside are the users as pictures in
 //! WayStep's icon tiles (as applications sit in the Dock), what PAM asks
 //! for with a field and a Log In button, one status line, and below a
 //! groove the session to start and the power buttons.
@@ -17,6 +19,8 @@ const proto = @import("../proto.zig");
 const Password = @import("../password.zig").Password;
 const sessions = @import("../sessions.zig");
 const User = @import("users.zig").User;
+const Look = @import("look.zig").Look;
+const Theme = toolkit.theme.Theme;
 
 const gpa = std.heap.c_allocator;
 const Rect = ui.Rect;
@@ -53,6 +57,11 @@ pub const Panel = struct {
     session: usize = 0,
     tile: ?*raster.Image,
     initial_font: *ui.Font,
+    /// The window theme the title bar is drawn in, its font, and its
+    /// texture rendered at the panel's width.
+    theme: Theme,
+    title_font: *ui.Font,
+    title_back: ?*raster.Image = null,
 
     name: ui.TextField,
     answer: ui.TextField,
@@ -70,10 +79,11 @@ pub const Panel = struct {
     caps_lock: bool = false,
     layout: ?[]const u8 = null,
 
-    pub fn init(lib: *toolkit.font.Library, config: ui.FontConfig, host: []const u8, user_list: []const User, show_users: bool, session_list: []const sessions.Session, tile: ?*raster.Image) !Panel {
+    pub fn init(lib: *toolkit.font.Library, config: ui.FontConfig, host: []const u8, user_list: []const User, show_users: bool, session_list: []const sessions.Session, look: Look) !Panel {
         var u = try ui.Context.init(gpa, lib, config);
         errdefer u.deinit();
         const initial = try u.theme.fonts.boldOfSize(30);
+        const title_font = u.theme.fonts.createFont(look.theme.window_title_font) catch try u.theme.fonts.boldOfSize(config.default_font_size);
         const names = try gpa.alloc([]const u8, session_list.len);
         for (session_list, names) |s, *n| n.* = s.name;
         var answer = ui.TextField.init(u.theme.fonts.normal, .{ .x = 0, .y = 0, .w = 100, .h = u.theme.metrics.field_height });
@@ -86,8 +96,10 @@ pub const Panel = struct {
             .selected = if (show_users and user_list.len > 0) 0 else user_list.len,
             .session_list = session_list,
             .session_names = names,
-            .tile = tile,
+            .tile = look.tile,
             .initial_font = initial,
+            .theme = look.theme,
+            .title_font = title_font,
             .name = ui.TextField.init(u.theme.fonts.normal, .{ .x = 0, .y = 0, .w = 100, .h = u.theme.metrics.field_height }),
             .answer = answer,
             .focus = if (show_users and user_list.len > 0) .answer else .name,
@@ -158,8 +170,8 @@ pub const Panel = struct {
         const rows: i32 = @intCast(if (n == 0) 0 else std.math.divCeil(usize, n, p.cols()) catch 1);
         var w: i32 = min_width;
         w = @max(w, @as(i32, @intCast(p.cols())) * cell_w + 2 * pad);
-        w = @max(w, ui.textWidth(p.ui.theme.title, p.host) + 2 * pad);
-        var h: i32 = pad + @as(i32, @intCast(p.ui.theme.title.height)) + 14;
+        w = @max(w, ui.textWidth(p.title_font, p.host) + 2 * pad);
+        var h: i32 = p.titleHeight() + pad;
         if (n > 0) h += rows * p.cellH() + 10;
         if (p.other()) h += m.line_height + m.field_height + 10;
         h += m.line_height + m.button_height + 6 + m.line_height + 12 + 2 + 12 + m.button_height + pad;
@@ -188,16 +200,19 @@ pub const Panel = struct {
         const sz = p.size();
         const w = sz[0];
         const h = sz[1];
+        const th = p.titleHeight();
         u.fill(.{ .w = w, .h = h }, pal.gray);
         if (u.painting()) {
             const cv = u.canvas();
-            cv.outline(.{ .w = w, .h = h }, pal.outline);
-            cv.fill(.{ .x = 1, .y = 1, .w = w - 2, .h = 1 }, pal.white);
-            cv.fill(.{ .x = 1, .y = 1, .w = 1, .h = h - 2 }, pal.white);
+            cv.fill(.{ .x = 1, .y = th, .w = w - 2, .h = 1 }, pal.white);
+            cv.fill(.{ .x = 1, .y = th, .w = 1, .h = h - th - 1 }, pal.white);
+            p.paintTitle(w);
+            // The frame's border, as WayStep draws round a window.
+            const border = if (p.theme.frame_border_width > 0) rgb(p.theme.frame_focused_border_color) else pal.outline;
+            cv.outline(.{ .w = w, .h = h }, border);
+            cv.fill(.{ .x = 0, .y = th - 1, .w = w, .h = 1 }, border);
         }
-        var y: i32 = pad;
-        u.text(u.theme.title, pad, y, pal.black, p.host);
-        y += @as(i32, @intCast(u.theme.title.height)) + 14;
+        var y: i32 = th + pad;
 
         // The users.
         const n = p.tileCount();
@@ -283,6 +298,40 @@ pub const Panel = struct {
         return action;
     }
 
+    /// The title bar's height, as a window's with the theme's title font.
+    fn titleHeight(p: *const Panel) i32 {
+        return p.theme.titleHeight(@intCast(p.title_font.height)) + 1;
+    }
+
+    /// The title bar: the focused window's title texture, raised, with
+    /// the computer's name placed as the theme justifies titles.
+    fn paintTitle(p: *Panel, w: i32) void {
+        const u = &p.ui;
+        const th = p.titleHeight() - 1;
+        const r: Rect = .{ .x = 1, .y = 1, .w = w - 2, .h = th - 1 };
+        if (p.title_back) |img| if (img.width != r.w or img.height != r.h) {
+            img.release();
+            p.title_back = null;
+        };
+        if (p.title_back == null) {
+            const tex = &p.theme.title_textures[@intFromEnum(toolkit.theme.State.focused)];
+            p.title_back = tex.render(gpa, @intCast(r.w), @intCast(r.h), .raised) catch null;
+        }
+        if (p.title_back) |img| u.image(img, r);
+        var buf: [256]u8 = undefined;
+        const f = p.title_font;
+        const title = ui.fit(f, p.host, r.w - 12, &buf);
+        const tw = ui.textWidth(f, title);
+        const x = switch (p.theme.justify) {
+            .left => r.x + 6,
+            .right => r.x + r.w - tw - 6,
+            .center => r.x + @divTrunc(r.w - tw, 2),
+        };
+        const fh: i32 = @intCast(f.height);
+        const col = rgb(p.theme.title_colors[@intFromEnum(toolkit.theme.State.focused)]);
+        u.text(f, x, r.y + @divTrunc(r.h - fh, 2), col, title);
+    }
+
     fn statusText(p: *const Panel, buf: []u8) []const u8 {
         if (p.status.len > 0) return p.status;
         if (p.busy) return "";
@@ -332,6 +381,11 @@ pub const Panel = struct {
         u.text(u.theme.small, cell.x + @divTrunc(cell.w - tw, 2), t.y + tile_size + 4, pal.black, shown);
     }
 };
+
+fn rgb(col: toolkit.theme.Color) ui.Color {
+    const c8 = col.rgb8();
+    return .{ .r = c8.red, .g = c8.green, .b = c8.blue };
+}
 
 /// Whether this pass's event is a left press in `r`; takes it.
 fn pressIn(u: *ui.Context, r: Rect) bool {
