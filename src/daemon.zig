@@ -163,7 +163,9 @@ const Daemon = struct {
         var cred: c.struct_ucred = undefined;
         var len: c.socklen_t = @sizeOf(c.struct_ucred);
         const ok = c.getsockopt(fd, c.SOL_SOCKET, c.SO_PEERCRED, &cred, &len) == 0 and cred.uid == d.greeter_uid;
-        if (!ok or d.conn >= 0) {
+        // Only while a login screen runs: a process the greeter's user
+        // left behind cannot reach a user's session.
+        if (!ok or d.conn >= 0 or !d.greeterShowing()) {
             if (!ok) log.warn("refused a connection from uid {d}", .{cred.uid});
             _ = c.close(fd);
             return;
@@ -211,11 +213,20 @@ const Daemon = struct {
                 log.info("switching to {s}'s session", .{d.chosen.?.id});
                 d.stopGreeter();
             },
-            .power => if (m.payload.len == 1 and d.phase != .switching and d.phase != .starting) {
+            .power => if (m.payload.len == 1 and d.greeterShowing()) {
                 power(@enumFromInt(m.payload[0]));
             },
             else => {},
         }
+    }
+
+    /// Whether the login screen is up: its session runs and no user's
+    /// session is starting or running.
+    fn greeterShowing(d: *const Daemon) bool {
+        return d.greeter_pid > 0 and switch (d.phase) {
+            .switching, .starting, .running => false,
+            else => true,
+        };
     }
 
     /// The greeter closed its connection. Unless it is handing over to a
