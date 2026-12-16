@@ -614,7 +614,6 @@ test {
     _ = @import("proto.zig");
     _ = @import("config.zig");
     _ = @import("sessions.zig");
-    _ = @import("password.zig");
 }
 
 test "user names that PAM or a path could misread are refused" {

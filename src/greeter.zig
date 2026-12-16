@@ -16,12 +16,12 @@ const build_options = @import("build_options");
 const proto = @import("proto.zig");
 const config = @import("config.zig");
 const sessions = @import("sessions.zig");
-const Password = @import("password.zig").Password;
+const Password = toolkit.lock.password.Password;
 const display_mod = @import("greeter/display.zig");
 const Display = display_mod.Display;
 const Panel = @import("greeter/panel.zig").Panel;
 const Store = toolkit.store.Store;
-const background = @import("greeter/background.zig");
+const background = toolkit.lock.background;
 const users = @import("greeter/users.zig");
 const look = @import("greeter/look.zig");
 
@@ -533,5 +533,4 @@ test {
     _ = @import("proto.zig");
     _ = @import("greeter/users.zig");
     _ = @import("greeter/panel.zig");
-    _ = @import("greeter/blur.zig");
 }
