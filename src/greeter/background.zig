@@ -14,7 +14,7 @@ const c = @import("c");
 const toolkit = @import("toolkit");
 const raster = toolkit.raster;
 const PropList = toolkit.proplist.PropList;
-const Store = @import("store.zig").Store;
+const Store = toolkit.store.Store;
 const blur = @import("blur.zig");
 
 const gpa = std.heap.c_allocator;

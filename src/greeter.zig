@@ -20,7 +20,7 @@ const Password = @import("password.zig").Password;
 const display_mod = @import("greeter/display.zig");
 const Display = display_mod.Display;
 const Panel = @import("greeter/panel.zig").Panel;
-const Store = @import("greeter/store.zig").Store;
+const Store = toolkit.store.Store;
 const background = @import("greeter/background.zig");
 const users = @import("greeter/users.zig");
 const look = @import("greeter/look.zig");
@@ -468,7 +468,7 @@ fn run(init: std.process.Init) !u8 {
     const cfg = try config.load(gpa, init.io, env.get("WAYSTEP_DM_CONFIG") orelse config.default_path);
 
     toolkit.proplist.setCaseSensitive(false);
-    var store = Store.init(gpa, init.io, env);
+    var store = Store.init(gpa, init.io, env, .{ .prog = "waystep-greeter", .version = build_options.version, .pkgdatadir = build_options.pkgdatadir, .pkgconfdir = build_options.pkgconfdir });
     const home = store.home();
     const lib = try gpa.create(toolkit.font.Library);
     lib.* = try toolkit.font.Library.init(gpa, .{});

@@ -9,7 +9,7 @@ const std = @import("std");
 const toolkit = @import("toolkit");
 const ui = toolkit.ui;
 const raster = toolkit.raster;
-const Store = @import("store.zig").Store;
+const Store = toolkit.store.Store;
 
 const gpa = std.heap.c_allocator;
 
