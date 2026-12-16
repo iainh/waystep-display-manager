@@ -17,7 +17,7 @@ const proto = @import("proto.zig");
 const config = @import("config.zig");
 const sessions = @import("sessions.zig");
 const Password = toolkit.lock.password.Password;
-const display_mod = @import("greeter/display.zig");
+const display_mod = toolkit.lock.display;
 const Display = display_mod.Display;
 const Panel = @import("greeter/panel.zig").Panel;
 const Store = toolkit.store.Store;
@@ -111,7 +111,7 @@ const App = struct {
         var n: usize = 0;
         for (app.display.outputs.items) |o| {
             if (!o.configured or n == areas.len) continue;
-            areas[n] = o.area();
+            areas[n] = .{ .x = o.x, .y = o.y, .w = o.width, .h = o.height };
             n += 1;
         }
         var buf: [proto.max_len]u8 = undefined;
@@ -160,11 +160,12 @@ const App = struct {
                     var n: usize = 0;
                     for (app.display.outputs.items) |o| {
                         if (!o.configured or n == areas.len) continue;
-                        areas[n] = o.area();
+                        areas[n] = .{ .x = o.x, .y = o.y, .w = o.width, .h = o.height };
                         n += 1;
                     }
+                    const b = proto.bounds(areas[0..n]);
                     if (w <= proto.max_preview_side and h <= proto.max_preview_side)
-                        app.has_preview = app.display.showPreview(m.fd, @intCast(w), @intCast(h), proto.bounds(areas[0..n]));
+                        app.has_preview = app.display.showPreview(m.fd, @intCast(w), @intCast(h), .{ .x = b.x, .y = b.y, .w = b.w, .h = b.h });
                 }
                 p.setStatus("", false);
                 app.animate(.fade_out);
