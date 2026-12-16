@@ -67,8 +67,9 @@ fading.
 
 ## Building
 
-It builds against a WayStep source tree beside this one (`../waystep`,
-see `build.zig.zon`). Beyond WayStep's own requirements it needs
+It builds against [wstk](https://github.com/iainh/wstk), the WayStep Toolkit, checked out beside this
+tree (`../wstk`, see `build.zig.zon`). Beyond wstk's requirements it
+needs
 `wayland-client`, `wayland-protocols` and Linux-PAM, and at run time
 systemd-logind.
 
