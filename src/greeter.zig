@@ -305,8 +305,7 @@ const App = struct {
         _ = app.panel.pass() catch {};
         u.end();
         u.changed = false;
-        pt.flush(null);
-        if (u.overlay(pt.surface())) |r| pt.flush(r);
+        _ = u.overlay(pt.surface());
     }
 
     fn input(ctx: *anyopaque, ev: display_mod.Input) void {
