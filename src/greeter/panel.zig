@@ -313,6 +313,8 @@ pub const Panel = struct {
         if (p.session_names.len > 0) {
             const sw = @min(u.popUpWidth(p.session_names, 120), x - 8 - pad);
             const r: Rect = .{ .x = pad, .y = y + @divTrunc(bh - fh, 2), .w = sw, .h = fh };
+            // The menu keeps clear of the panel's border.
+            u.window_height = h - 6;
             if (try u.popUp(session_id, r, &p.session, .{ .items = p.session_names, .enabled = !p.busy })) action = .session_changed;
         }
         return action;
