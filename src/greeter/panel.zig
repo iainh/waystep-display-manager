@@ -359,6 +359,8 @@ pub const Panel = struct {
     }
 
     fn statusText(p: *const Panel, buf: []u8) []const u8 {
+        // Caps Lock is the likeliest reason, so it shows too.
+        if (p.caps_lock and std.mem.eql(u8, p.status, "Wrong password.")) return "Wrong password. Caps Lock is on.";
         if (p.status.len > 0) return p.status;
         if (p.busy) return "";
         if (p.caps_lock) return "Caps Lock is on.";
