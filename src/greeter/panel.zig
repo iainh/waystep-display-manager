@@ -127,7 +127,12 @@ pub const Panel = struct {
         } else null;
         p.visible = visible;
         p.answer.secure = !visible;
-        if (text != null) p.focus = .answer;
+        if (text != null) {
+            p.focus = .answer;
+            // Else the name's field, which the toolkit still has as the
+            // focused one, takes it back on the next pass.
+            p.ui.focus = null;
+        }
     }
 
     pub fn setStatus(p: *Panel, text: []const u8, is_error: bool) void {
