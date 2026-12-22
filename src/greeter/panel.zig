@@ -268,7 +268,17 @@ pub const Panel = struct {
             action = .{ .place_cursor = p.answer.pointToCursor(u.pointer.x - field.x) };
         }
         if (field.contains(u.pointer) and p.prompt != null) u.cursor = .text;
-        if (u.painting()) ui.look.textField(u.canvas(), pal, &p.answer, .{ .focused = p.focus == .answer and p.prompt != null and !p.busy });
+        if (u.painting()) {
+            const cv = u.canvas();
+            if (p.prompt != null) {
+                ui.look.textField(cv, pal, &p.answer, .{ .focused = p.focus == .answer and !p.busy });
+            } else {
+                // Nothing to type yet: the field rests.
+                const corners = ui.look.Corners.save(cv, field.x, field.y, field.w, field.h);
+                cv.outline(field, pal.shade);
+                corners.round(cv, pal.shade);
+            }
+        }
         const can_submit = p.prompt != null and !p.busy;
         if (u.button(login_id, .{ .x = w - pad - bw, .y = y, .w = bw, .h = bh }, "Log In", .{ .enabled = can_submit })) action = .submit;
         y += bh + 6;
