@@ -405,7 +405,7 @@ pub const Panel = struct {
         }
         var buf: [256]u8 = undefined;
         const label = if (user) |usr| usr.full else "Other\u{2026}";
-        const shown = ui.fit(u.theme.small, label, cell.w - 10, &buf);
+        const shown = ui.fit(u.theme.small, label, cell.w - 18, &buf);
         const tw = ui.textWidth(u.theme.small, shown);
         u.text(u.theme.small, cell.x + @divTrunc(cell.w - tw, 2), t.y + tile_size + 4, pal.black, shown);
     }
