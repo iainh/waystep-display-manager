@@ -377,7 +377,7 @@ pub const Panel = struct {
             const s = if (user) |usr| firstLetter(usr.full, &letter) else "?";
             const f = p.initial_font;
             const tw = ui.textWidth(f, s);
-            u.text(f, t.x + @divTrunc(tile_size - tw, 2), t.y + @divTrunc(tile_size - @as(i32, @intCast(f.height)), 2), pal.mark, s);
+            u.text(f, t.x + @divTrunc(tile_size - tw, 2), t.y + @divTrunc(tile_size - @as(i32, @intCast(f.height)), 2), if (p.tile != null) pal.white else pal.mark, s);
         }
         var buf: [256]u8 = undefined;
         const label = if (user) |usr| usr.full else "Other\u{2026}";
