@@ -223,9 +223,10 @@ pub const Panel = struct {
         const n = p.tileCount();
         if (n > 0) {
             const ncols = p.cols();
-            const row_w: i32 = @intCast(ncols * cell_w);
-            const x0 = @divTrunc(w - row_w, 2);
             for (0..n) |i| {
+                // Each row is centred, also a last one that is not full.
+                const in_row = @min(ncols, n - i / ncols * ncols);
+                const x0 = @divTrunc(w - @as(i32, @intCast(in_row * cell_w)), 2);
                 const cell: Rect = .{
                     .x = x0 + @as(i32, @intCast(i % ncols)) * cell_w,
                     .y = y + @as(i32, @intCast(i / ncols)) * p.cellH(),
