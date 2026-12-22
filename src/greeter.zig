@@ -86,6 +86,7 @@ const App = struct {
         p.setPrompt(null, false);
         p.busy = true;
         p.setStatus("Checking\u{2026}", false);
+        app.display.redraw();
     }
 
     fn clearAnswer(app: *App) void {
