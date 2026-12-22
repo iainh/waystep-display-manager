@@ -179,7 +179,7 @@ pub const Panel = struct {
         var h: i32 = p.titleHeight() + pad;
         if (n > 0) h += rows * p.cellH() + 10;
         if (p.other()) h += m.line_height + m.field_height + 10;
-        h += m.line_height + m.button_height + 6 + m.line_height + 12 + 2 + 12 + m.button_height + pad;
+        h += m.line_height + m.button_height + 6 + p.statusHeight(w) + 12 + 2 + 12 + m.button_height + pad;
         return .{ w, h };
     }
 
@@ -289,8 +289,9 @@ pub const Panel = struct {
         var buf: [160]u8 = undefined;
         const st = p.statusText(&buf);
         const red: ui.Color = .{ .r = 0xb0, .g = 0x10, .b = 0x10 };
-        u.label(.{ .x = pad - 4, .y = y, .w = fw, .h = m.line_height }, st, .{ .color = if (p.status_error) red else pal.black });
-        y += m.line_height + 12;
+        const st_h = p.statusHeight(w);
+        u.label(.{ .x = pad - 4, .y = y, .w = fw + 8, .h = st_h }, st, .{ .wrap = true, .color = if (p.status_error) red else pal.black });
+        y += st_h + 12;
 
         // The groove, then the session and the power buttons.
         if (u.painting()) {
@@ -348,6 +349,13 @@ pub const Panel = struct {
         const fh: i32 = @intCast(f.height);
         const col = rgb(p.theme.title_colors[@intFromEnum(toolkit.theme.State.focused)]);
         u.text(f, x, r.y + @divTrunc(r.h - fh, 2), col, title);
+    }
+
+    /// The status line's height in a panel `w` wide: one line, also when
+    /// it is empty, or as many as its text wraps to.
+    fn statusHeight(p: *const Panel, w: i32) i32 {
+        var buf: [160]u8 = undefined;
+        return @max(p.ui.theme.metrics.line_height, p.ui.wrapHeight(null, w - 2 * pad + 8, p.statusText(&buf)));
     }
 
     fn statusText(p: *const Panel, buf: []u8) []const u8 {
