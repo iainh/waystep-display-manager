@@ -280,7 +280,10 @@ pub const Panel = struct {
             }
         }
         const can_submit = p.prompt != null and !p.busy;
-        if (u.button(login_id, .{ .x = w - pad - bw, .y = y, .w = bw, .h = bh }, "Log In", .{ .enabled = can_submit })) action = .submit;
+        const login: Rect = .{ .x = w - pad - bw, .y = y, .w = bw, .h = bh };
+        if (u.button(login_id, login, "Log In", .{ .enabled = can_submit })) action = .submit;
+        // Return presses it from the answer's field.
+        if (u.painting() and can_submit and p.focus == .answer) ui.look.button(u.canvas(), &u.theme, login, .{ .pressed = u.pushed(login_id, login), .default = true }, "Log In");
         y += bh + 6;
 
         var buf: [160]u8 = undefined;
