@@ -271,14 +271,8 @@ pub const Panel = struct {
         if (field.contains(u.pointer) and p.prompt != null) u.cursor = .text;
         if (u.painting()) {
             const cv = u.canvas();
-            if (p.prompt != null) {
-                ui.look.textField(cv, pal, &p.answer, .{ .focused = p.focus == .answer and !p.busy });
-            } else {
-                // Nothing to type yet: the field rests.
-                const corners = ui.look.Corners.save(cv, field.x, field.y, field.w, field.h);
-                cv.outline(field, pal.shade);
-                corners.round(cv, pal.shade);
-            }
+            // With nothing to type yet, the field rests.
+            ui.look.textField(cv, pal, &p.answer, .{ .enabled = p.prompt != null, .focused = p.focus == .answer and !p.busy });
         }
         const can_submit = p.prompt != null and !p.busy;
         const login: Rect = .{ .x = w - pad - bw, .y = y, .w = bw, .h = bh };
