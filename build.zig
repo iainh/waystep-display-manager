@@ -10,7 +10,7 @@ const system_libs = [_][]const u8{
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    const wstk = b.dependency("wstk", .{ .target = target, .optimize = optimize });
+    const wstk = b.dependency("wstk", .{ .target = target, .optimize = optimize, .jpeg = true, .tiff = true, .webp = true, .svg = true });
 
     // WayStep's data and global defaults, which the greeter reads for its
     // look: the same options as WayStep's build. The PAM service files
